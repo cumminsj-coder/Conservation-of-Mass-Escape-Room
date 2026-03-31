@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Operation: Lab Lockdown — Conservation of Mass Escape Room</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --panel: #0f1628;
+    --panel2: #141e35;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #39ff14;
+    --warn: #ffd700;
+    --danger: #ff2d55;
+    --text: #c8d8f0;
+    --text-dim: #6a7fa0;
+    --border: #1e3050;
+    --glow: 0 0 12px rgba(0,212,255,0.4);
+    --glow-green: 0 0 12px rgba(57,255,20,0.4);
+    --glow-red: 0 0 12px rgba(255,45,85,0.4);
+    --glow-gold: 0 0 12px rgba(255,215,0,0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse at 20% 50%, rgba(0,80,140,0.15) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(0,212,255,0.08) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .scanline {
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.04) 2px,
+      rgba(0,0,0,0.04) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  #app { position: relative; z-index: 2; max-width: 960px; margin: 0 auto; padding: 16px; }
+
+  /* HEADER */
+  .lab-header {
+    text-align: center;
+    padding: 28px 20px 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+    position: relative;
+  }
+  .lab-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(18px, 4vw, 32px);
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-shadow: var(--glow);
+    margin-bottom: 4px;
+  }
+  .lab-subtitle {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .timer-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+  .timer-label { font-size: 12px; color: var(--text-dim); letter-spacing: 1px; }
+  .timer-display {
+    font-size: 22px;
+    color: var(--warn);
+    text-shadow: var(--glow-gold);
+    min-width: 80px;
+  }
+  .timer-display.urgent { color: var(--danger); text-shadow: var(--glow-red); animation: blink 0.8s infinite; }
+  @keyframes blink { 50% { opacity: 0.4; } }
+
+  /* PROGRESS */
+  .progress-track {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .progress-node {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    color: var(--text-dim);
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    letter-spacing: 1px;
+    transition: all 0.4s;
+  }
+  .progress-node.active { color: var(--accent); border-color: var(--accent); box-shadow: var(--glow); }
+  .progress-node.done { color: var(--accent3); border-color: var(--accent3); box-shadow: var(--glow-green); }
+  .progress-node .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  /* ROOM PANEL */
+  .room {
+    display: none;
+    animation: fadeIn 0.5s ease;
+  }
+  .room.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  .room-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .room-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .room-1 .room-card::before { background: linear-gradient(90deg, var(--accent), transparent); }
+  .room-2 .room-card::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .room-3 .room-card::before { background: linear-gradient(90deg, var(--accent3), transparent); }
+  .room-4 .room-card::before { background: linear-gradient(90deg, var(--warn), transparent); }
+
+  .room-badge {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    padding: 4px 10px;
+    border-radius: 3px;
+    margin-bottom: 12px;
+  }
+  .room-1 .room-badge { background: rgba(0,212,255,0.15); color: var(--accent); border: 1px solid var(--accent); }
+  .room-2 .room-badge { background: rgba(255,107,53,0.15); color: var(--accent2); border: 1px solid var(--accent2); }
+  .room-3 .room-badge { background: rgba(57,255,20,0.15); color: var(--accent3); border: 1px solid var(--accent3); }
+  .room-4 .room-badge { background: rgba(255,215,0,0.15); color: var(--warn); border: 1px solid var(--warn); }
+
+  .room-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+  }
+  .room-narrative {
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--text-dim);
+    border-left: 3px solid var(--border);
+    padding-left: 14px;
+    margin-bottom: 20px;
+  }
+
+  /* DATA TABLES */
+  .data-section {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    margin: 16px 0;
+  }
+  .data-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 10px;
+    text-align: left;
+  }
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(30,48,80,0.6);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(0,212,255,0.04); }
+  td.anomaly { color: var(--danger); font-weight: 600; }
+  td.highlight { color: var(--warn); }
+  td.unknown { color: var(--accent2); font-style: italic; }
+
+  /* GRAPH */
+  .graph-container {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    margin: 16px 0;
+    overflow: hidden;
+  }
+  .bar-chart { display: flex; gap: 10px; align-items: flex-end; height: 180px; padding: 10px 0 0; }
+  .bar-group { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+  .bar-pair { display: flex; gap: 3px; align-items: flex-end; height: 150px; }
+  .bar {
+    width: 28px;
+    border-radius: 3px 3px 0 0;
+    transition: opacity 0.2s;
+    position: relative;
+    cursor: pointer;
+  }
+  .bar:hover::after {
+    content: attr(data-val);
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+    white-space: nowrap;
+    background: var(--panel);
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+  }
+  .bar.reactant { background: var(--accent); }
+  .bar.product { background: var(--accent2); }
+  .bar.flagged { background: var(--danger); }
+  .bar-label { font-size: 11px; color: var(--text-dim); font-family: 'Share Tech Mono', monospace; text-align: center; }
+  .chart-legend { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); }
+  .legend-dot { width: 12px; height: 12px; border-radius: 2px; }
+
+  /* QUESTIONS */
+  .question-block {
+    margin: 16px 0;
+    padding: 16px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .q-number {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+  }
+  .q-text {
+    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 12px;
+    font-weight: 400;
+  }
+  .q-hint {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-style: italic;
+    margin-top: 4px;
+  }
+
+  /* INPUTS */
+  input[type="text"], input[type="number"], select, textarea {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 8px rgba(0,212,255,0.2);
+  }
+  input.correct { border-color: var(--accent3); box-shadow: var(--glow-green); }
+  input.incorrect { border-color: var(--danger); box-shadow: var(--glow-red); }
+
+  .radio-group { display: flex; flex-direction: column; gap: 8px; }
+  .radio-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  .radio-option:hover { border-color: var(--text-dim); }
+  .radio-option.selected { border-color: var(--accent); color: var(--accent); background: rgba(0,212,255,0.06); }
+  .radio-option.correct-choice { border-color: var(--accent3); color: var(--accent3); background: rgba(57,255,20,0.06); }
+  .radio-option.wrong-choice { border-color: var(--danger); color: var(--danger); background: rgba(255,45,85,0.06); }
+  .radio-option input { display: none; }
+
+  /* BUTTONS */
+  .btn {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 10px 24px;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: rgba(0,212,255,0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn-primary:hover { background: rgba(0,212,255,0.2); box-shadow: var(--glow); }
+  .btn-submit {
+    background: rgba(57,255,20,0.1);
+    border-color: var(--accent3);
+    color: var(--accent3);
+  }
+  .btn-submit:hover { background: rgba(57,255,20,0.2); box-shadow: var(--glow-green); }
+  .btn-disabled {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-dim);
+    cursor: not-allowed;
+  }
+
+  .feedback-box {
+    padding: 12px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    margin-top: 12px;
+    display: none;
+    line-height: 1.6;
+  }
+  .feedback-box.show { display: block; }
+  .feedback-box.success {
+    background: rgba(57,255,20,0.08);
+    border: 1px solid var(--accent3);
+    color: var(--accent3);
+  }
+  .feedback-box.error {
+    background: rgba(255,45,85,0.08);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+  }
+
+  .lock-code-entry {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .lock-icon {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 24px;
+    color: var(--warn);
+    text-shadow: var(--glow-gold);
+  }
+  .lock-input {
+    width: 160px !important;
+    font-size: 20px !important;
+    text-align: center;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+  }
+  .attempts-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  /* EVIDENCE CARDS */
+  .evidence-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
+  .evidence-card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    position: relative;
+  }
+  .evidence-card .ev-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+  }
+  .evidence-card .ev-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    margin-bottom: 6px;
+  }
+  .evidence-card .ev-body {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+  .evidence-card .ev-flag {
+    position: absolute;
+    top: 10px; right: 10px;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+  }
+  .ev-flag.chemical { background: rgba(0,212,255,0.15); color: var(--accent); }
+  .ev-flag.physical { background: rgba(255,107,53,0.15); color: var(--accent2); }
+  .ev-flag.ambiguous { background: rgba(255,215,0,0.15); color: var(--warn); }
+
+  /* FORMULA DISPLAY */
+  .formula-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 18px;
+    text-align: center;
+    padding: 16px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    background: rgba(0,212,255,0.04);
+    border: 1px dashed rgba(0,212,255,0.3);
+    border-radius: 6px;
+    margin: 12px 0;
+  }
+
+  /* VICTORY SCREEN */
+  #victory {
+    display: none;
+    text-align: center;
+    padding: 48px 24px;
+    animation: fadeIn 0.8s ease;
+  }
+  #victory.show { display: block; }
+  .victory-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(20px, 5vw, 42px);
+    color: var(--accent3);
+    text-shadow: var(--glow-green);
+    margin-bottom: 16px;
+    letter-spacing: 3px;
+  }
+  .victory-code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 48px;
+    color: var(--warn);
+    text-shadow: var(--glow-gold);
+    letter-spacing: 8px;
+    margin: 24px 0;
+  }
+  .score-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; max-width: 640px; margin: 24px auto; }
+  .score-card { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 16px; }
+  .score-num { font-family: 'Share Tech Mono', monospace; font-size: 28px; color: var(--accent); }
+  .score-lbl { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+  /* INTRO */
+  #intro {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+  .intro-card {
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 28px;
+    box-shadow: var(--glow);
+    margin-bottom: 20px;
+  }
+  .intro-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--accent);
+  }
+  .intro-body { font-size: 14px; line-height: 1.8; color: var(--text); }
+  .intro-body p { margin-bottom: 12px; }
+  .objective-list {
+    list-style: none;
+    padding: 0;
+    margin: 16px 0;
+  }
+  .objective-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .objective-list li:last-child { border-bottom: none; }
+  .obj-num {
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--accent);
+    font-size: 12px;
+    min-width: 24px;
+    margin-top: 2px;
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .bar { width: 18px; }
+    .lock-code-entry { flex-direction: column; align-items: flex-start; }
+    .lock-input { width: 100% !important; }
+  }
+
+  .section-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 20px 0;
+  }
+
+  .inline-calc {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 10px 0;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+  }
+  .calc-box {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 10px;
+    color: var(--accent);
+  }
+
+  .tooltip-trigger {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: rgba(0,212,255,0.15);
+    border: 1px solid var(--accent);
+    font-size: 10px;
+    text-align: center;
+    line-height: 16px;
+    cursor: help;
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    position: relative;
+    top: -2px;
+  }
+  .tooltip-trigger:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 120%;
+    top: -4px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+    z-index: 100;
+    min-width: 200px;
+    white-space: normal;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+<div id="app">
+
+  <!-- HEADER -->
+  <header class="lab-header">
+    <div class="lab-title">⚗ OPERATION: LAB LOCKDOWN</div>
+    <div class="lab-subtitle">Conservation of Mass &amp; Chemical Evidence Analysis</div>
+    <div class="timer-bar">
+      <span class="timer-label">TIME REMAINING</span>
+      <span class="timer-display" id="timer">30:00</span>
+    </div>
+  </header>
+
+  <!-- PROGRESS -->
+  <div class="progress-track" id="progress-track">
+    <div class="progress-node active" id="node-intro"><span class="dot"></span>BRIEFING</div>
+    <div class="progress-node" id="node-1"><span class="dot"></span>ROOM 1</div>
+    <div class="progress-node" id="node-2"><span class="dot"></span>ROOM 2</div>
+    <div class="progress-node" id="node-3"><span class="dot"></span>ROOM 3</div>
+    <div class="progress-node" id="node-4"><span class="dot"></span>ROOM 4</div>
+    <div class="progress-node" id="node-victory"><span class="dot"></span>ESCAPE</div>
+  </div>
+
+  <!-- INTRO SCREEN -->
+  <div id="intro" class="room active">
+    <div class="intro-card">
+      <div class="intro-title">Mission Briefing</div>
+      <div class="intro-body">
+        <p>⚠️ <strong>ALERT:</strong> A rogue scientist has tampered with four experimental chambers in the Research Division. Each chamber contains falsified reaction data designed to violate the Law of Conservation of Mass.</p>
+        <p>Your mission: analyze the data in each room, identify the evidence of chemical reactions (or physical changes), and calculate the correct missing values to unlock each chamber. Unlock all four to escape and restore the lab.</p>
+      </div>
+      <ul class="objective-list">
+        <li><span class="obj-num">01</span><span>Apply conservation of mass to calculate unknown masses in chemical reactions</span></li>
+        <li><span class="obj-num">02</span><span>Distinguish chemical changes from physical changes using evidence (graphs, tables, observations)</span></li>
+        <li><span class="obj-num">03</span><span>Analyze experimental data to detect anomalies and draw conclusions</span></li>
+        <li><span class="obj-num">04</span><span>Interpret bar charts, mass tables, and reaction data at DOK Level 3–4</span></li>
+      </ul>
+      <div class="intro-body">
+        <p style="color: var(--warn);">📋 Record all answers in your Google Form as you go. You will need your final escape code!</p>
+        <p>You have <strong>30 minutes</strong>. Good luck, scientist.</p>
+      </div>
+      <button class="btn btn-primary" onclick="startGame()" style="margin-top:8px;">ENTER LAB →</button>
+    </div>
+  </div>
+
+  <!-- ======================== ROOM 1 ======================== -->
+  <div id="room-1" class="room room-1">
+    <div class="room-card">
+      <div class="room-badge">ROOM 01 // STORAGE VAULT</div>
+      <div class="room-title">The Falsified Reaction Records</div>
+      <div class="room-narrative">
+        The rogue scientist left behind reaction logs from a series of experiments. Some data has been tampered with — masses no longer add up correctly. Use the Law of Conservation of Mass to identify errors and calculate the missing values to unlock this chamber.
+      </div>
+
+      <div class="data-section">
+        <div class="data-label">// REACTION LOG ALPHA — Iron &amp; Sulfur Experiment</div>
+        <div class="formula-display">Fe + S → FeS</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Trial</th>
+              <th>Mass of Fe (g)</th>
+              <th>Mass of S (g)</th>
+              <th>Mass of FeS (g)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td>5.6</td><td>3.2</td><td>8.8</td><td style="color:var(--accent3)">VALID</td></tr>
+            <tr><td>2</td><td>7.0</td><td>4.0</td><td class="anomaly">9.5</td><td class="anomaly">⚠ FLAGGED</td></tr>
+            <tr><td>3</td><td>8.4</td><td>4.8</td><td>13.2</td><td style="color:var(--accent3)">VALID</td></tr>
+            <tr><td>4</td><td>3.5</td><td>2.0</td><td class="unknown">?</td><td class="unknown">MISSING</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q1.1</div>
+        <div class="q-text">Trial 2 shows a product mass of 9.5 g. Using the Law of Conservation of Mass, what should the correct product mass be? Show your reasoning.</div>
+        <input type="number" id="q1_1" placeholder="Enter your calculated mass in grams" step="0.1">
+        <div class="q-hint">Hint: Reactant Mass 1 + Reactant Mass 2 = Product Mass</div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q1.2</div>
+        <div class="q-text">Calculate the missing mass of FeS in Trial 4.</div>
+        <input type="number" id="q1_2" placeholder="Enter mass in grams" step="0.1">
+      </div>
+
+      <div class="data-section">
+        <div class="data-label">// REACTION LOG BETA — Mass Before &amp; After (Bar Chart Data)</div>
+        <p style="font-size:13px; color: var(--text-dim); margin-bottom:12px;">The chart below shows total reactant mass vs. product mass for four reactions. Hover over bars for values.</p>
+        <div class="graph-container">
+          <div class="bar-chart" id="room1-chart">
+            <!-- Bars rendered by JS -->
+          </div>
+          <div class="chart-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Total Reactant Mass (g)</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>Product Mass (g)</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--danger)"></div>Anomalous Reading</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q1.3</div>
+        <div class="q-text">According to the bar chart, which reaction violates conservation of mass? What is the magnitude of the discrepancy (difference between reactant and product mass)?</div>
+        <div class="radio-group" id="q1_3_options">
+          <label class="radio-option" onclick="selectRadio('q1_3','A',this)"><input type="radio" name="q1_3" value="A">Reaction A — discrepancy of 2 g</label>
+          <label class="radio-option" onclick="selectRadio('q1_3','B',this)"><input type="radio" name="q1_3" value="B">Reaction B — discrepancy of 8 g</label>
+          <label class="radio-option" onclick="selectRadio('q1_3','C',this)"><input type="radio" name="q1_3" value="C">Reaction C — discrepancy of 8 g</label>
+          <label class="radio-option" onclick="selectRadio('q1_3','D',this)"><input type="radio" name="q1_3" value="D">Reaction D — discrepancy of 3 g</label>
+        </div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q1.4 — EXTENSION</div>
+        <div class="q-text">A student claims that when a candle burns, mass is destroyed because the candle gets smaller and the flame disappears. Do you agree? Use conservation of mass to justify your answer in 2–3 sentences.</div>
+        <textarea id="q1_4" rows="3" placeholder="Type your reasoning here..."></textarea>
+        <div class="q-hint">Consider: where do the products of combustion go?</div>
+      </div>
+
+      <hr class="section-divider">
+      <div class="lock-code-entry">
+        <span class="lock-icon">🔒</span>
+        <div>
+          <div style="font-size:12px; color:var(--text-dim); margin-bottom:6px; font-family:'Share Tech Mono',monospace; letter-spacing:1px;">ENTER UNLOCK CODE — Your Q1.1 answer, a dash, then your Q1.2 answer. Format: [first answer]-[second answer]</div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <input type="text" class="lock-input" id="lock-1" placeholder="__._ - __._" maxlength="10">
+            <button class="btn btn-submit" onclick="checkLock(1)">UNLOCK</button>
+            <span class="attempts-display" id="attempts-1">Attempts: 0 / 3</span>
+          </div>
+          <div class="feedback-box" id="feedback-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================== ROOM 2 ======================== -->
+  <div id="room-2" class="room room-2">
+    <div class="room-card">
+      <div class="room-badge">ROOM 02 // ANALYSIS WING</div>
+      <div class="room-title">Chemical or Physical? Evidence File</div>
+      <div class="room-narrative">
+        The second chamber contains observation logs from six mystery experiments. The rogue scientist removed the labels — you must determine which changes are chemical and which are physical, using evidence from the data, then identify the one experiment where the evidence is contradictory.
+      </div>
+
+      <div class="data-section">
+        <div class="data-label">// EXPERIMENT OBSERVATION LOG</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Exp.</th>
+              <th>Observation</th>
+              <th>Mass Before (g)</th>
+              <th>Mass After (g)</th>
+              <th>Other Evidence</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>A</td>
+              <td>Blue powder turns white; releases heat</td>
+              <td>10.0</td>
+              <td>9.1</td>
+              <td>Gas detected by sensor</td>
+            </tr>
+            <tr>
+              <td>B</td>
+              <td>Ice melts into liquid water</td>
+              <td>50.0</td>
+              <td>50.0</td>
+              <td>No gas, no color change</td>
+            </tr>
+            <tr>
+              <td>C</td>
+              <td>Steel wool glows orange, crumbles</td>
+              <td>12.3</td>
+              <td>14.8</td>
+              <td>Mass increased; gas used</td>
+            </tr>
+            <tr>
+              <td>D</td>
+              <td>Clear liquid mixed with salt → clear liquid</td>
+              <td>100.0</td>
+              <td>100.0</td>
+              <td>No temp change, tastes salty</td>
+            </tr>
+            <tr>
+              <td>E</td>
+              <td>White powder + vinegar → fizzing, gas</td>
+              <td>25.0</td>
+              <td class="anomaly">25.0</td>
+              <td>CO₂ released; temp dropped</td>
+            </tr>
+            <tr>
+              <td>F</td>
+              <td>Metal wire stretched longer</td>
+              <td>8.5</td>
+              <td>8.5</td>
+              <td>No color, temp, or gas change</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q2.1</div>
+        <div class="q-text">Classify each experiment as a Chemical Change (C) or Physical Change (P). Select for each:</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:10px;">
+          <div style="display:flex;align-items:center;gap:8px;font-family:'Share Tech Mono',monospace;font-size:13px;">
+            <span>Exp A:</span>
+            <select id="q2_1_a" style="width:auto">
+              <option value="">--</option>
+              <option value="C">Chemical (C)</option>
+              <option value="P">Physical (P)</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-family:'Share Tech Mono',monospace;font-size:13px;">
+            <span>Exp B:</span>
+            <select id="q2_1_b" style="width:auto">
+              <option value="">--</option>
+              <option value="C">Chemical (C)</option>
+              <option value="P">Physical (P)</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-family:'Share Tech Mono',monospace;font-size:13px;">
+            <span>Exp C:</span>
+            <select id="q2_1_c" style="width:auto">
+              <option value="">--</option>
+              <option value="C">Chemical (C)</option>
+              <option value="P">Physical (P)</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-family:'Share Tech Mono',monospace;font-size:13px;">
+            <span>Exp D:</span>
+            <select id="q2_1_d" style="width:auto">
+              <option value="">--</option>
+              <option value="C">Chemical (C)</option>
+              <option value="P">Physical (P)</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-family:'Share Tech Mono',monospace;font-size:13px;">
+            <span>Exp E:</span>
+            <select id="q2_1_e" style="width:auto">
+              <option value="">--</option>
+              <option value="C">Chemical (C)</option>
+              <option value="P">Physical (P)</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-family:'Share Tech Mono',monospace;font-size:13px;">
+            <span>Exp F:</span>
+            <select id="q2_1_f" style="width:auto">
+              <option value="">--</option>
+              <option value="C">Chemical (C)</option>
+              <option value="P">Physical (P)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q2.2</div>
+        <div class="q-text">Experiment E shows a mass of 25.0 g before AND after, but CO₂ gas was released and temperature dropped. Explain why this data appears contradictory, and what a scientist should do to fix the experimental setup.</div>
+        <textarea id="q2_2" rows="3" placeholder="Type your explanation here..."></textarea>
+        <div class="q-hint">Think: if gas escapes an open system, what happens to recorded mass?</div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q2.3</div>
+        <div class="q-text">Experiment C shows mass INCREASED from 12.3 g to 14.8 g. How does this still obey conservation of mass? What accounts for the extra 2.5 g?</div>
+        <div class="radio-group" id="q2_3_options">
+          <label class="radio-option" onclick="selectRadio('q2_3','A',this)"><input type="radio" name="q2_3" value="A">Mass was created during the reaction — conservation of mass is violated</label>
+          <label class="radio-option" onclick="selectRadio('q2_3','B',this)"><input type="radio" name="q2_3" value="B">Oxygen gas from the air combined with the steel wool, adding to the total mass</label>
+          <label class="radio-option" onclick="selectRadio('q2_3','C',this)"><input type="radio" name="q2_3" value="C">The scale must have been broken during the experiment</label>
+          <label class="radio-option" onclick="selectRadio('q2_3','D',this)"><input type="radio" name="q2_3" value="D">The steel wool absorbed water vapor from the air</label>
+        </div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q2.4 — EVIDENCE RANKING</div>
+        <div class="q-text">Rank the following evidence types from STRONGEST to WEAKEST indicator of a chemical change (drag in your mind, enter 1–4 in boxes):</div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+            <input type="number" id="rank_a" min="1" max="4" style="width:50px;text-align:center" placeholder="#">
+            <span>Formation of a new substance with different properties (e.g. rust from iron)</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+            <input type="number" id="rank_b" min="1" max="4" style="width:50px;text-align:center" placeholder="#">
+            <span>Temperature change (exothermic or endothermic)</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+            <input type="number" id="rank_c" min="1" max="4" style="width:50px;text-align:center" placeholder="#">
+            <span>Production of gas bubbles</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+            <input type="number" id="rank_d" min="1" max="4" style="width:50px;text-align:center" placeholder="#">
+            <span>Change in color or odor</span>
+          </div>
+        </div>
+        <div class="q-hint">Rank 1 = strongest evidence. Consider: which evidence is hardest to explain without a new substance forming?</div>
+      </div>
+
+      <hr class="section-divider">
+      <div class="lock-code-entry">
+        <span class="lock-icon">🔒</span>
+        <div>
+          <div style="font-size:12px; color:var(--text-dim); margin-bottom:6px; font-family:'Share Tech Mono',monospace; letter-spacing:1px;">UNLOCK CODE — Count how many Chemical Changes you identified in Q2.1, then multiply by 10. Enter that number.</div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <input type="text" class="lock-input" id="lock-2" placeholder="your number" maxlength="6">
+            <button class="btn btn-submit" onclick="checkLock(2)">UNLOCK</button>
+            <span class="attempts-display" id="attempts-2">Attempts: 0 / 3</span>
+          </div>
+          <div class="feedback-box" id="feedback-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================== ROOM 3 ======================== -->
+  <div id="room-3" class="room room-3">
+    <div class="room-card">
+      <div class="room-badge">ROOM 03 // REACTION CHAMBER</div>
+      <div class="room-title">The Missing Mass Mystery</div>
+      <div class="room-narrative">
+        A series of reactions were run in both open and closed systems. The mass data tells a story — but you have to read between the numbers. Analyze the graph and tables to determine whether conservation of mass was truly obeyed, and what happened to the "missing" mass.
+      </div>
+
+      <div class="data-section">
+        <div class="data-label">// SYSTEM COMPARISON DATA — Baking Soda + Vinegar</div>
+        <table>
+          <thead>
+            <tr>
+              <th>System</th>
+              <th>Mass Before (g)</th>
+              <th>Mass After (g)</th>
+              <th>Δ Mass (g)</th>
+              <th>Container</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Trial 1</td><td>150.0</td><td>147.3</td><td class="anomaly">-2.7</td><td>Open beaker</td></tr>
+            <tr><td>Trial 2</td><td>150.0</td><td>150.0</td><td style="color:var(--accent3)">0.0</td><td>Sealed bag</td></tr>
+            <tr><td>Trial 3</td><td>200.0</td><td>196.4</td><td class="anomaly">-3.6</td><td>Open flask</td></tr>
+            <tr><td>Trial 4</td><td>200.0</td><td>200.0</td><td style="color:var(--accent3)">0.0</td><td>Sealed flask</td></tr>
+            <tr><td>Trial 5</td><td>175.0</td><td class="unknown">?</td><td class="unknown">?</td><td>Open cup — CO₂ = 3.1 g</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q3.1</div>
+        <div class="q-text">Using the pattern in the data, predict the "Mass After" for Trial 5. Show how you determined this value using conservation of mass.</div>
+        <input type="number" id="q3_1" placeholder="Mass after (g)" step="0.1">
+        <div class="q-hint">The CO₂ gas that escaped = the mass lost. Total mass is conserved — just not all in the container.</div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q3.2</div>
+        <div class="q-text">A student says "The open system trials PROVE that conservation of mass is wrong." Write a rebuttal using evidence from the data (2–3 sentences).</div>
+        <textarea id="q3_2" rows="3" placeholder="Write your scientific argument here..."></textarea>
+      </div>
+
+      <div class="data-section">
+        <div class="data-label">// MULTI-STEP REACTION CHAIN — Track Total Mass</div>
+        <div class="formula-display">2 H₂ + O₂ → 2 H₂O</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Substance</th>
+              <th>Moles</th>
+              <th>Molar Mass (g/mol)</th>
+              <th>Mass (g)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>H₂ (Hydrogen gas)</td><td>4</td><td>2 g/mol</td><td>8</td></tr>
+            <tr><td>O₂ (Oxygen gas)</td><td>2</td><td>32 g/mol</td><td>64</td></tr>
+            <tr><td>H₂O (Water)</td><td>4</td><td>18 g/mol</td><td class="unknown">?</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q3.3</div>
+        <div class="q-text">Calculate the mass of water (H₂O) produced. Does the total mass of products equal the total mass of reactants? Show your work numerically.</div>
+        <input type="number" id="q3_3" placeholder="Mass of H₂O (g)" step="1">
+        <div class="q-hint">Total reactant mass = 8 + 64 = 72 g. What should the product mass be?</div>
+      </div>
+
+      <div class="data-section">
+        <div class="data-label">// GRAPH — Mass Change Over Time (Magnesium Combustion, Open System)</div>
+        <div class="graph-container">
+          <p style="font-size:12px;color:var(--text-dim);margin-bottom:12px;">The graph below shows the mass of a magnesium strip being burned in an open crucible, measured every 30 seconds.</p>
+          <svg viewBox="0 0 500 200" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:500px;display:block;overflow:visible">
+            <!-- Axes -->
+            <line x1="50" y1="170" x2="470" y2="170" stroke="#1e3050" stroke-width="1.5"/>
+            <line x1="50" y1="10" x2="50" y2="170" stroke="#1e3050" stroke-width="1.5"/>
+            <!-- Y labels -->
+            <text x="44" y="14" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="end">4.8</text>
+            <text x="44" y="47" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="end">4.4</text>
+            <text x="44" y="80" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="end">4.0</text>
+            <text x="44" y="113" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="end">3.6</text>
+            <text x="44" y="146" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="end">3.2</text>
+            <text x="44" y="170" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="end">2.8</text>
+            <!-- X labels -->
+            <text x="50" y="182" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="middle">0s</text>
+            <text x="134" y="182" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="middle">30s</text>
+            <text x="218" y="182" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="middle">60s</text>
+            <text x="302" y="182" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="middle">90s</text>
+            <text x="386" y="182" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="middle">120s</text>
+            <text x="470" y="182" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="middle">150s</text>
+            <!-- Axis titles -->
+            <text x="260" y="198" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="middle">Time (seconds)</text>
+            <text x="12" y="95" font-family="Share Tech Mono,monospace" font-size="10" fill="#6a7fa0" text-anchor="middle" transform="rotate(-90,12,95)">Mass (g)</text>
+            <!-- Grid lines -->
+            <line x1="50" y1="47" x2="470" y2="47" stroke="#1e3050" stroke-width="0.5" stroke-dasharray="3,3"/>
+            <line x1="50" y1="80" x2="470" y2="80" stroke="#1e3050" stroke-width="0.5" stroke-dasharray="3,3"/>
+            <line x1="50" y1="113" x2="470" y2="113" stroke="#1e3050" stroke-width="0.5" stroke-dasharray="3,3"/>
+            <line x1="50" y1="146" x2="470" y2="146" stroke="#1e3050" stroke-width="0.5" stroke-dasharray="3,3"/>
+            <!-- Data line: starts at 3.2g (t=0), mass INCREASES as Mg absorbs O2 -->
+            <!-- At t=0: 3.2g => y=170; at t=30: 3.8g; at t=60: 4.4g; at t=90: 4.7g; at t=120: 4.8g; at t=150: 4.8g -->
+            <!-- y scale: 2.8g=170, 4.8g=10, so range=2.0g per 160px => 80px/g -->
+            <!-- 3.2g = 170-(3.2-2.8)*80 = 170-32=138 -->
+            <!-- 3.8g = 170-(3.8-2.8)*80 = 170-80=90 -->
+            <!-- 4.4g = 170-(4.4-2.8)*80 = 170-128=42 -->
+            <!-- 4.7g = 170-(4.7-2.8)*80 = 170-152=18 -->
+            <!-- 4.8g = 170-(4.8-2.8)*80 = 170-160=10 -->
+            <polyline points="50,138 134,90 218,42 302,18 386,10 470,10" fill="none" stroke="#00d4ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Data points -->
+            <circle cx="50" cy="138" r="5" fill="#00d4ff"/>
+            <circle cx="134" cy="90" r="5" fill="#00d4ff"/>
+            <circle cx="218" cy="42" r="5" fill="#00d4ff"/>
+            <circle cx="302" cy="18" r="5" fill="#00d4ff"/>
+            <circle cx="386" cy="10" r="5" fill="#39ff14"/>
+            <circle cx="470" cy="10" r="5" fill="#39ff14"/>
+            <!-- Annotation -->
+            <text x="340" y="28" font-family="Share Tech Mono,monospace" font-size="10" fill="#39ff14">Reaction complete</text>
+            <line x1="386" y1="10" x2="386" y2="28" stroke="#39ff14" stroke-width="1" stroke-dasharray="2,2"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q3.4</div>
+        <div class="q-text">The graph shows the mass of magnesium increasing during combustion in an open system. This seems to violate conservation of mass. Provide a complete scientific explanation for this observation, referencing the reactants involved.</div>
+        <textarea id="q3_4" rows="3" placeholder="Write your explanation here. Name the reactants and products."></textarea>
+        <div class="q-hint">Reaction: 2Mg + O₂ → 2MgO. What is being added from the air?</div>
+      </div>
+
+      <hr class="section-divider">
+      <div class="lock-code-entry">
+        <span class="lock-icon">🔒</span>
+        <div>
+          <div style="font-size:12px; color:var(--text-dim); margin-bottom:6px; font-family:'Share Tech Mono',monospace; letter-spacing:1px;">UNLOCK CODE — Your Q3.3 answer, a dash, then your Q3.1 answer. Format: [Q3.3 answer]-[Q3.1 answer]</div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <input type="text" class="lock-input" id="lock-3" placeholder="___-_____" maxlength="15">
+            <button class="btn btn-submit" onclick="checkLock(3)">UNLOCK</button>
+            <span class="attempts-display" id="attempts-3">Attempts: 0 / 3</span>
+          </div>
+          <div class="feedback-box" id="feedback-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================== ROOM 4 ======================== -->
+  <div id="room-4" class="room room-4">
+    <div class="room-card">
+      <div class="room-badge">ROOM 04 // DIRECTOR'S VAULT — FINAL ROOM</div>
+      <div class="room-title">The Full Investigation</div>
+      <div class="room-narrative">
+        The final chamber requires you to synthesize everything you've learned. You'll analyze a complete multi-reaction scenario, identify all evidence of chemical change, apply conservation of mass, and make a data-driven conclusion. This is the highest-security lock — you must justify your reasoning.
+      </div>
+
+      <div class="data-section">
+        <div class="data-label">// SCENARIO: THE MYSTERY SUBSTANCE</div>
+        <p style="font-size:13px;line-height:1.8;color:var(--text);margin-bottom:14px;">
+          Lab technicians mixed an unknown white powder with two different liquids and recorded all observations. The goal: determine whether each reaction is chemical or physical AND verify conservation of mass. One reaction has corrupted data.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Experiment</th>
+              <th>Initial Mass (g)</th>
+              <th>Final Mass (g)</th>
+              <th>Color Change</th>
+              <th>Gas Produced</th>
+              <th>Temp Change</th>
+              <th>Precipitate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Powder + Water</td><td>30.0</td><td>30.0</td>
+              <td>None</td><td>None</td><td>None</td><td>None — dissolves</td>
+            </tr>
+            <tr>
+              <td>Powder + HCl acid</td><td>45.0</td><td>42.7</td>
+              <td>None → clear</td><td>CO₂ (detected)</td><td>↓ dropped 8°C</td><td>None</td>
+            </tr>
+            <tr>
+              <td>Powder + NaOH</td><td>40.0</td><td class="anomaly">44.5</td>
+              <td>Clear → white</td><td>None</td><td>↑ rose 12°C</td><td>White precipitate</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="evidence-grid">
+        <div class="evidence-card">
+          <div class="ev-label">EVIDENCE FILE A</div>
+          <div class="ev-title">Spectrometer Reading</div>
+          <div class="ev-body">New peaks at 1200 cm⁻¹ and 3400 cm⁻¹ in IR spectrum after Powder + HCl. Original powder had no peaks in these regions.</div>
+          <div class="ev-flag chemical">CHEMICAL</div>
+        </div>
+        <div class="evidence-card">
+          <div class="ev-label">EVIDENCE FILE B</div>
+          <div class="ev-title">pH Measurement Log</div>
+          <div class="ev-body">Powder + Water: pH = 8.2 (slightly basic). After mixing: pH = 8.2. No new substances detected in solution.</div>
+          <div class="ev-flag physical">PHYSICAL</div>
+        </div>
+        <div class="evidence-card">
+          <div class="ev-label">EVIDENCE FILE C</div>
+          <div class="ev-title">Mass Discrepancy Report</div>
+          <div class="ev-body">Powder + NaOH shows final mass of 44.5 g vs. initial 40.0 g. Lab is sealed — no additional reactants were added by technicians.</div>
+          <div class="ev-flag ambiguous">⚠ ANOMALY</div>
+        </div>
+        <div class="evidence-card">
+          <div class="ev-label">EVIDENCE FILE D</div>
+          <div class="ev-title">Gas Chromatography</div>
+          <div class="ev-body">CO₂ gas collected from Powder + HCl reaction. 2.3 g of CO₂ confirmed in collection flask. System was partially open.</div>
+          <div class="ev-flag chemical">CHEMICAL</div>
+        </div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q4.1</div>
+        <div class="q-text">Classify each experiment and provide TWO pieces of evidence to support your classification.</div>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-top:10px;">
+          <div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--accent2);margin-bottom:6px;">Powder + Water:</div>
+            <select id="q4_1_a" style="margin-bottom:6px;">
+              <option value="">-- Chemical or Physical? --</option>
+              <option value="C">Chemical Change</option>
+              <option value="P">Physical Change</option>
+            </select>
+            <input type="text" id="q4_1_a_ev" placeholder="Evidence 1 + Evidence 2 to support your choice...">
+          </div>
+          <div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--accent2);margin-bottom:6px;">Powder + HCl:</div>
+            <select id="q4_1_b" style="margin-bottom:6px;">
+              <option value="">-- Chemical or Physical? --</option>
+              <option value="C">Chemical Change</option>
+              <option value="P">Physical Change</option>
+            </select>
+            <input type="text" id="q4_1_b_ev" placeholder="Evidence 1 + Evidence 2 to support your choice...">
+          </div>
+          <div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--accent2);margin-bottom:6px;">Powder + NaOH:</div>
+            <select id="q4_1_c" style="margin-bottom:6px;">
+              <option value="">-- Chemical or Physical? --</option>
+              <option value="C">Chemical Change</option>
+              <option value="P">Physical Change</option>
+            </select>
+            <input type="text" id="q4_1_c_ev" placeholder="Evidence 1 + Evidence 2 to support your choice...">
+          </div>
+        </div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q4.2 — CRITICAL ANALYSIS</div>
+        <div class="q-text">The Powder + HCl experiment shows mass going from 45.0 g to 42.7 g in an open system. Gas chromatography confirmed 2.3 g of CO₂ escaped. Prove mathematically that conservation of mass was obeyed. Show your work.</div>
+        <div class="inline-calc">
+          <span>Initial mass:</span><span class="calc-box">45.0 g</span>
+          <span>–</span><span class="calc-box">CO₂ escaped: 2.3 g</span>
+          <span>=</span>
+          <input type="number" id="q4_2_calc" placeholder="? g" style="width:80px;text-align:center" step="0.1">
+        </div>
+        <div class="q-hint">Does this match the final mass recorded? This is your proof.</div>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q4.3 — ANOMALY INVESTIGATION</div>
+        <div class="q-text">The Powder + NaOH reaction shows mass INCREASED from 40.0 g to 44.5 g in a sealed lab. Evidence File C confirms no extra reactants were added. List THREE possible explanations for this data anomaly, and identify which explanation is MOST scientifically valid.</div>
+        <textarea id="q4_3" rows="5" placeholder="Explanation 1:&#10;Explanation 2:&#10;Explanation 3:&#10;&#10;Most valid because..."></textarea>
+      </div>
+
+      <div class="question-block">
+        <div class="q-number">// Q4.4 — SYNTHESIS QUESTION (DOK 4)</div>
+        <div class="q-text">Design a controlled experiment to determine whether conservation of mass holds for a reaction that produces a gas. Specify: (1) what you would measure, (2) what equipment you would use, (3) how you would control variables, and (4) what data would constitute evidence that conservation of mass was violated vs. upheld.</div>
+        <textarea id="q4_4" rows="6" placeholder="Write your experimental design here..."></textarea>
+      </div>
+
+      <hr class="section-divider">
+      <div class="lock-code-entry">
+        <span class="lock-icon">🔒</span>
+        <div>
+          <div style="font-size:12px; color:var(--text-dim); margin-bottom:6px; font-family:'Share Tech Mono',monospace; letter-spacing:1px;">FINAL UNLOCK CODE — Enter the answer to Q4.2 (your calculation), then a dash, then the number of experiments in this room you classified as Chemical Changes.</div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <input type="text" class="lock-input" id="lock-4" placeholder="__.__-_" maxlength="15">
+            <button class="btn btn-submit" onclick="checkLock(4)">UNLOCK VAULT</button>
+            <span class="attempts-display" id="attempts-4">Attempts: 0 / 3</span>
+          </div>
+          <div class="feedback-box" id="feedback-4"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY -->
+  <div id="victory">
+    <div class="victory-title">⚗ LAB RESTORED // ESCAPE SUCCESSFUL</div>
+    <p style="color:var(--text-dim);font-size:14px;margin-bottom:8px;">You have successfully analyzed all four chambers and restored the lab's integrity.</p>
+    <p style="font-size:14px;margin-bottom:8px;">Your <strong style="color:var(--accent)">FINAL ESCAPE CODE</strong> for the Google Form:</p>
+    <div class="victory-code" id="final-code">MASS-72</div>
+    <p style="font-size:13px;color:var(--text-dim);margin-bottom:24px;">Enter this code in the final question of your Google Form to verify completion.</p>
+    <div class="score-grid">
+      <div class="score-card">
+        <div class="score-num" id="score-rooms">4/4</div>
+        <div class="score-lbl">Rooms Unlocked</div>
+      </div>
+      <div class="score-card">
+        <div class="score-num" id="score-time">—</div>
+        <div class="score-lbl">Time Remaining</div>
+      </div>
+      <div class="score-card">
+        <div class="score-num" id="score-attempts">—</div>
+        <div class="score-lbl">Total Attempts Used</div>
+      </div>
+    </div>
+    <div style="margin-top:20px;padding:16px;background:var(--panel);border:1px solid var(--border);border-radius:6px;max-width:600px;margin:20px auto;text-align:left;">
+      <div style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim);letter-spacing:2px;margin-bottom:10px;">// DEBRIEF — KEY CONCEPTS MASTERED</div>
+      <ul style="font-size:13px;line-height:2;color:var(--text);padding-left:16px;">
+        <li>Conservation of mass: reactants = products in a closed system</li>
+        <li>Open vs. closed systems affect measured mass, not total mass</li>
+        <li>Chemical vs. physical changes: evidence analysis and classification</li>
+        <li>Data anomalies signal either experimental error or missing reactants</li>
+        <li>Scientific argumentation using quantitative evidence</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============= STATE =============
+const state = {
+  currentRoom: 'intro',
+  roomsUnlocked: [],
+  attempts: { 1: 0, 2: 0, 3: 0, 4: 0 },
+  selectedRadio: {},
+  timerSeconds: 1800,
+  timerInterval: null,
+  timerStarted: false,
+  totalAttempts: 0,
+};
+
+// Lock answers
+const lockAnswers = {
+  1: ['11-5.5', '11.0-5.5', '11-5.5'],  // Q1.1=11.0, Q1.2=5.5
+  2: ['30'],  // 3 chemical changes * 10
+  3: ['72-171.9'],
+  4: ['42.7-2'],
+};
+
+// ============= TIMER =============
+function startTimer() {
+  if (state.timerStarted) return;
+  state.timerStarted = true;
+  state.timerInterval = setInterval(() => {
+    state.timerSeconds--;
+    updateTimerDisplay();
+    if (state.timerSeconds <= 0) {
+      clearInterval(state.timerInterval);
+      document.getElementById('timer').textContent = '00:00';
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(state.timerSeconds / 60).toString().padStart(2, '0');
+  const s = (state.timerSeconds % 60).toString().padStart(2, '0');
+  const el = document.getElementById('timer');
+  el.textContent = `${m}:${s}`;
+  if (state.timerSeconds < 300) el.classList.add('urgent');
+}
+
+function getTimeDisplay() {
+  const m = Math.floor(state.timerSeconds / 60).toString().padStart(2, '0');
+  const s = (state.timerSeconds % 60).toString().padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+// ============= NAVIGATION =============
+function startGame() {
+  showRoom('room-1');
+  startTimer();
+  setProgressNode('intro', 'done');
+  setProgressNode('1', 'active');
+}
+
+function showRoom(roomId) {
+  document.querySelectorAll('.room').forEach(r => r.classList.remove('active'));
+  document.getElementById(roomId === 'victory' ? 'victory' : roomId).classList.add('active');
+  if (roomId === 'victory') document.getElementById('victory').classList.add('show');
+  state.currentRoom = roomId;
+  window.scrollTo(0, 0);
+}
+
+function setProgressNode(id, status) {
+  const node = document.getElementById(`node-${id}`);
+  if (!node) return;
+  node.classList.remove('active', 'done');
+  if (status) node.classList.add(status);
+}
+
+// ============= RADIO BUTTONS =============
+function selectRadio(name, value, el) {
+  document.querySelectorAll(`[onclick*="'${name}'"]`).forEach(opt => {
+    opt.classList.remove('selected');
+  });
+  el.classList.add('selected');
+  state.selectedRadio[name] = value;
+}
+
+// ============= BAR CHART ROOM 1 =============
+function buildRoom1Chart() {
+  const container = document.getElementById('room1-chart');
+  const data = [
+    { label: 'Rxn A', react: 50, prod: 50 },
+    { label: 'Rxn B', react: 72, prod: 64, flag: true },  // flagged — differs by 8
+    { label: 'Rxn C', react: 38, prod: 38 },
+    { label: 'Rxn D', react: 91, prod: 91 },
+  ];
+  const maxVal = 100;
+  const maxH = 150;
+  container.innerHTML = '';
+  data.forEach(d => {
+    const rH = Math.round((d.react / maxVal) * maxH);
+    const pH = Math.round((d.prod / maxVal) * maxH);
+    const grp = document.createElement('div');
+    grp.className = 'bar-group';
+    grp.innerHTML = `
+      <div class="bar-pair">
+        <div class="bar reactant" style="height:${rH}px" data-val="${d.react}g"></div>
+        <div class="bar ${d.flag ? 'flagged' : 'product'}" style="height:${pH}px" data-val="${d.prod}g"></div>
+      </div>
+      <div class="bar-label">${d.label}</div>
+    `;
+    container.appendChild(grp);
+  });
+}
+
+// ============= LOCK CHECKING =============
+function checkLock(roomNum) {
+  if (state.attempts[roomNum] >= 3) return;
+  state.attempts[roomNum]++;
+  state.totalAttempts++;
+  document.getElementById(`attempts-${roomNum}`).textContent = `Attempts: ${state.attempts[roomNum]} / 3`;
+
+  const input = document.getElementById(`lock-${roomNum}`).value.trim().toLowerCase().replace(/\s/g,'');
+  const correct = lockAnswers[roomNum];
+  const isCorrect = correct.some(ans => input === ans.toLowerCase().replace(/\s/g,''));
+
+  const fb = document.getElementById(`feedback-${roomNum}`);
+  fb.classList.add('show');
+
+  if (isCorrect) {
+    fb.className = 'feedback-box show success';
+    fb.innerHTML = `✓ CORRECT. Chamber ${roomNum} unlocked. Proceeding to next room...`;
+    state.roomsUnlocked.push(roomNum);
+    setProgressNode(String(roomNum), 'done');
+    setTimeout(() => {
+      if (roomNum < 4) {
+        const next = roomNum + 1;
+        showRoom(`room-${next}`);
+        setProgressNode(String(next), 'active');
+      } else {
+        showVictory();
+      }
+    }, 1800);
+  } else {
+    fb.className = 'feedback-box show error';
+    const remaining = 3 - state.attempts[roomNum];
+    if (remaining > 0) {
+      fb.innerHTML = `✗ Incorrect. ${remaining} attempt(s) remaining. Re-examine your calculations.`;
+    } else {
+      fb.innerHTML = `✗ Maximum attempts reached. The code for Room ${roomNum} is: <strong>${correct[0]}</strong>. Study these values before continuing.`;
+      fb.innerHTML += `<button class="btn btn-primary" style="margin-top:10px;display:block" onclick="forceAdvance(${roomNum})">CONTINUE TO NEXT ROOM →</button>`;
+    }
+  }
+}
+
+function forceAdvance(roomNum) {
+  setProgressNode(String(roomNum), 'done');
+  if (roomNum < 4) {
+    const next = roomNum + 1;
+    showRoom(`room-${next}`);
+    setProgressNode(String(next), 'active');
+  } else {
+    showVictory();
+  }
+}
+
+function showVictory() {
+  clearInterval(state.timerInterval);
+  setProgressNode('victory', 'active');
+  document.querySelectorAll('.room').forEach(r => r.classList.remove('active'));
+  document.getElementById('victory').style.display = 'block';
+  document.getElementById('victory').classList.add('show');
+  document.getElementById('score-time').textContent = getTimeDisplay();
+  document.getElementById('score-attempts').textContent = state.totalAttempts;
+  window.scrollTo(0, 0);
+}
+
+// ============= INIT =============
+buildRoom1Chart();
+</script>
+</body>
+</html>
